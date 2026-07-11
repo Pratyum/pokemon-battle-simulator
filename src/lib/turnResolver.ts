@@ -203,8 +203,9 @@ function resolveMove(
     return state;
   }
 
-  // Determine targets
-  const resolvedTargets = resolveTargets(action.targets, action.slot, state);
+  // Self-targeting moves (Swords Dance, Dragon Dance, etc.) always target the user
+  const effectiveTargets = mv.target === "self" ? [action.slot] : action.targets;
+  const resolvedTargets = resolveTargets(effectiveTargets, action.slot, state);
   if (resolvedTargets.length === 0) { lines.push("But there was no target!"); return state; }
 
   const isSpread = resolvedTargets.length > 1;
@@ -243,15 +244,27 @@ function resolveMove(
         const proc = rng.resolve({ kind: "secondary", context: { chance } }) as boolean;
         if (proc) {
           if (mv.secondary.status) {
-            const newState = applyStatus(state.active[targetSlot]!, mv.secondary.status as StatusId, lines);
-            state = { ...state, active: { ...state.active, [targetSlot]: newState } };
+            const newTarget = applyStatus(state.active[targetSlot]!, mv.secondary.status as StatusId, lines);
+            state = { ...state, active: { ...state.active, [targetSlot]: newTarget } };
           }
           if (mv.secondary.boosts) {
-            let target = state.active[targetSlot]!;
+            let tgt = state.active[targetSlot]!;
             for (const [stat, val] of Object.entries(mv.secondary.boosts)) {
-              target = applyBoost(target, stat as keyof BattlePokemon["boosts"], val as number);
+              tgt = applyBoost(tgt, stat as keyof BattlePokemon["boosts"], val as number);
+              lines.push(`${tgt.set.species}'s ${stat} ${(val as number) > 0 ? "rose" : "fell"}!`);
             }
-            state = { ...state, active: { ...state.active, [targetSlot]: target } };
+            state = { ...state, active: { ...state.active, [targetSlot]: tgt } };
+          }
+          // Self-boosts from secondary (e.g. Charge Beam +SpA, Flame Charge +Spe)
+          if (mv.secondary.self?.boosts) {
+            let atk = state.active[action.slot];
+            if (atk && !atk.fainted) {
+              for (const [stat, val] of Object.entries(mv.secondary.self.boosts)) {
+                atk = applyBoost(atk, stat as keyof BattlePokemon["boosts"], val as number);
+                lines.push(`${atk.set.species}'s ${stat} ${(val as number) > 0 ? "rose" : "fell"}!`);
+              }
+              state = { ...state, active: { ...state.active, [action.slot]: atk } };
+            }
           }
         }
       }
@@ -291,6 +304,18 @@ function resolveMove(
         state = { ...state, sides: { ...state.sides, [atkSide]: { ...state.sides[atkSide], screens: { ...state.sides[atkSide].screens, lightscreen: 5 } } } };
         lines.push("Light Screen was set up!");
       }
+    }
+  }
+
+  // Self-effects on the attacker (e.g. Close Combat -Def/-SpD, Draco Meteor -SpA)
+  if (mv.self?.boosts) {
+    let atk = state.active[action.slot];
+    if (atk && !atk.fainted) {
+      for (const [stat, val] of Object.entries(mv.self.boosts)) {
+        atk = applyBoost(atk, stat as keyof BattlePokemon["boosts"], val as number);
+        lines.push(`${atk.set.species}'s ${stat} ${(val as number) > 0 ? "rose" : "fell"}!`);
+      }
+      state = { ...state, active: { ...state.active, [action.slot]: atk } };
     }
   }
 

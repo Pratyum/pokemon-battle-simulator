@@ -67,10 +67,21 @@ function SlotComposer({ slot }: { slot: SlotId }) {
       )}
 
       {benched && benched.length > 0 && (
-        <Button size="xs" variant="ghost"
-          onClick={() => setPendingAction(slot, { kind: "switch", slot, toBenchIndex: 0 })}>
-          Switch out
-        </Button>
+        <div className="space-y-1">
+          <p className="text-xs text-muted-foreground">Switch to:</p>
+          <div className="flex gap-1 flex-wrap">
+            {benched.map((b, idx) => {
+              const bsp = gen9.species.get(b.set.species);
+              const isSelected = pending?.kind === "switch" && (pending as Extract<TurnAction, {kind:"switch"}>).toBenchIndex === idx;
+              return (
+                <Button key={idx} size="xs" variant={isSelected ? "default" : "ghost"}
+                  onClick={() => setPendingAction(slot, { kind: "switch", slot, toBenchIndex: idx })}>
+                  {bsp?.name ?? b.set.species}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
       )}
     </div>
   );
