@@ -73,6 +73,11 @@ export function calcDamage(
     ? (result.damage as readonly number[])
     : [result.damage as number];
 
+  // Type immunity or other zero-damage cases — desc() asserts non-zero, so guard here
+  if (rolls.every(r => r === 0)) {
+    return { damage: 0, desc: "It had no effect!", rolls };
+  }
+
   const rollFactor = rng.resolve({ kind: "damageRoll", context: { move: moveName } }) as number;
   const idx = Math.min(Math.floor(rollFactor * rolls.length), rolls.length - 1);
   let damage = rolls[idx] ?? 0;
