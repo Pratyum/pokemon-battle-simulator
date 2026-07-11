@@ -469,6 +469,27 @@ export function resolveTurn(
   return { state: cur, entry };
 }
 
+export function performForcedSwitch(
+  state: BattleState,
+  slot: SlotId,
+  benchIdx: number,
+  lines: string[],
+): BattleState {
+  const side = sideOf(slot);
+  const sideState = state.sides[side];
+  const incoming = sideState.benched[benchIdx];
+  if (!incoming) return state;
+  const newBenched = sideState.benched.filter((_, i) => i !== benchIdx);
+  lines.push(`${incoming.set.species} was sent in!`);
+  let next: BattleState = {
+    ...state,
+    active: { ...state.active, [slot]: { ...incoming, volatiles: [] } },
+    sides: { ...state.sides, [side]: { ...sideState, benched: newBenched } },
+  };
+  next = fireEntryAbility(next.active[slot]!, next, lines);
+  return next;
+}
+
 export function makeInitialBattleState(
   p1Sets: PokemonSet[],
   p2Sets: PokemonSet[],
